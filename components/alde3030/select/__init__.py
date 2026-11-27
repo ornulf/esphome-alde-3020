@@ -12,14 +12,17 @@ Alde3030SelectType = alde3030_ns.enum("Alde3030SelectType")
 
 CONF_ELECTRIC_POWER = "electric_power"
 CONF_WATER_MODE     = "water_mode"
+CONF_GAS_PRIORITY   = "gas_priority"
 
 # 3030 Plus water modes: Off / On / Boost  (no Auto; mode value 3 maps to On)
 ELECTRIC_OPTIONS = ["Off", "1 kW", "2 kW", "3 kW"]
 WATER_OPTIONS    = ["Off", "On", "Boost"]
+PRIORITY_OPTIONS = ["El", "Gas"]
 
 SELECT_TYPES = {
     CONF_ELECTRIC_POWER: Alde3030SelectType.ALDE3030_SELECT_ELECTRIC_POWER,
     CONF_WATER_MODE:     Alde3030SelectType.ALDE3030_SELECT_WATER_MODE,
+    CONF_GAS_PRIORITY:   Alde3030SelectType.ALDE3030_SELECT_GAS_PRIORITY,
 }
 
 CONFIG_SCHEMA = cv.Schema(
@@ -27,6 +30,7 @@ CONFIG_SCHEMA = cv.Schema(
         cv.GenerateID(CONF_ALDE3030_ID): cv.use_id(Alde3030Component),
         cv.Optional(CONF_ELECTRIC_POWER): select.select_schema(Alde3030Select),
         cv.Optional(CONF_WATER_MODE):     select.select_schema(Alde3030Select),
+        cv.Optional(CONF_GAS_PRIORITY):   select.select_schema(Alde3030Select),
     }
 )
 
@@ -45,3 +49,9 @@ async def to_code(config):
         await cg.register_component(var, config[CONF_WATER_MODE])
         cg.add(var.set_parent(parent))
         cg.add(var.set_select_type(SELECT_TYPES[CONF_WATER_MODE]))
+
+    if CONF_GAS_PRIORITY in config:
+        var = await select.new_select(config[CONF_GAS_PRIORITY], options=PRIORITY_OPTIONS)
+        await cg.register_component(var, config[CONF_GAS_PRIORITY])
+        cg.add(var.set_parent(parent))
+        cg.add(var.set_select_type(SELECT_TYPES[CONF_GAS_PRIORITY]))

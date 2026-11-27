@@ -86,6 +86,7 @@ bool Alde3030Component::begin_change_() {
       desired_gas_        = gas_active_;
       desired_elec_kw_    = electric_kw_;
       desired_water_mode_ = water_mode_;
+      desired_gas_prio_   = gas_prio_;
     } else {
       // Panel is off: its report does not show the real settings, so use the
       // settings saved from the last time the panel was on.
@@ -93,6 +94,7 @@ bool Alde3030Component::begin_change_() {
       desired_gas_        = on_gas_;
       desired_elec_kw_    = on_elec_kw_;
       desired_water_mode_ = on_water_mode_;
+      desired_gas_prio_   = on_gas_prio_;
     }
     desired_panel_      = panel_on_;
     pending_since_ms_   = millis();
@@ -112,7 +114,7 @@ void Alde3030Component::send_control_frame_() {
 
   data[3] = encode_setpoint_(desired_zone1_);
   if (desired_gas_) data[3] |= (1 << 6);
-  if (gas_valve_open_) data[3] |= (1 << 7);
+  if (desired_gas_prio_) data[3] |= (1 << 7);  // 1 = prio gas, 0 = prio el
 
   data[4] = (raw_b4_ & 0x3F) | ((desired_elec_kw_ & 0x03) << 6);
 
@@ -147,7 +149,7 @@ bool Alde3030Component::report_matches_desired_() {
   if (!desired_panel_) return !panel_on_;  // when switching off, only the on/off bit counts
   return fabsf(zone1_setpoint_ - desired_zone1_) < 0.25f && gas_active_ == desired_gas_ &&
          electric_kw_ == desired_elec_kw_ && panel_on_ == desired_panel_ &&
-         water_mode_ == desired_water_mode_;
+         water_mode_ == desired_water_mode_ && gas_prio_ == desired_gas_prio_;
 }
 
 void Alde3030Component::parse_info_frame_(const uint8_t *d) {
@@ -161,7 +163,7 @@ void Alde3030Component::parse_info_frame_(const uint8_t *d) {
   uint8_t sp1_raw = d[3] & 0x3F;
   if (sp1_raw <= 0x32) zone1_setpoint_ = (sp1_raw * 0.5f) + 5.0f;
   gas_active_     = (d[3] >> 6) & 1;
-  gas_valve_open_ = (d[3] >> 7) & 1;
+  gas_prio_       = (d[3] >> 7) & 1;
 
   raw_b4_      = d[4];
   electric_kw_ = (d[4] >> 6) & 0x03;
@@ -187,6 +189,7 @@ void Alde3030Component::parse_info_frame_(const uint8_t *d) {
     on_gas_ = gas_active_;
     on_elec_kw_ = electric_kw_;
     on_water_mode_ = water_mode_;
+    on_gas_prio_ = gas_prio_;
     have_on_state_ = true;
   }
 
@@ -214,8 +217,8 @@ void Alde3030Component::parse_info_frame_(const uint8_t *d) {
   force_publish_ = false;
   last_publish_ms_ = now;
 
-  ESP_LOGD(TAG, "Room=%.1f set=%.1f Out=%.1f Gas=%s Elec=%ukW Panel=%s Water=%u Pump=%s Err=%s [%02X %02X %02X]",
-           zone1_actual_, zone1_setpoint_, outdoor_actual_, gas_active_ ? "on" : "off",
+  ESP_LOGD(TAG, "Room=%.1f set=%.1f Out=%.1f Gas=%s Prio=%s Elec=%ukW Panel=%s Water=%u Pump=%s Err=%s [%02X %02X %02X]",
+           zone1_actual_, zone1_setpoint_, outdoor_actual_, gas_active_ ? "on" : "off", gas_prio_ ? "gas" : "el",
            electric_kw_, panel_on_ ? "on" : "off", water_mode_, pump_running_ ? "yes" : "no",
            error_present_ ? "YES" : "no", d[3], d[4], d[5]);
 
@@ -329,6 +332,9 @@ void Alde3030Component::set_panel_on(bool on) {
 }
 void Alde3030Component::set_water_mode(uint8_t m) {
   if (begin_change_()) desired_water_mode_ = m;
+}
+void Alde3030Component::set_gas_priority(bool gas) {
+  if (begin_change_()) desired_gas_prio_ = gas;
 }
 
 }  // namespace alde3030

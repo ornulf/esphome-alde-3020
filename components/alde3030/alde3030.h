@@ -39,13 +39,15 @@ class Alde3030Component : public Component, public uart::UARTDevice {
   void set_electric_power(uint8_t kw);   // 0=Off 1=1kW 2=2kW 3=3kW
   void set_panel_on(bool on);
   void set_water_mode(uint8_t mode);     // 0=Off 1=On 2=Boost
+  void set_gas_priority(bool gas);       // false=prio el, true=prio gas (byte 3 bit 7)
 
   // ── Getters (latest parsed info frame) ───────────────────────────────
   float   get_zone1_actual()   const { return zone1_actual_; }
   float   get_outdoor_actual() const { return outdoor_actual_; }
   float   get_zone1_setpoint() const { return zone1_setpoint_; }
   bool    get_gas_active()     const { return gas_active_; }
-  bool    get_gas_valve_open() const { return gas_valve_open_; }
+  bool    get_gas_priority()   const { return gas_prio_; }
+  bool    get_gas_valve_open() const { return gas_prio_; }  // old name, bit 7 is really prio gas
   uint8_t get_electric_kw()    const { return electric_kw_; }
   bool    get_panel_on()       const { return panel_on_; }
   bool    get_panel_busy()     const { return panel_busy_; }
@@ -79,12 +81,14 @@ class Alde3030Component : public Component, public uart::UARTDevice {
   uint8_t  desired_elec_kw_{0};
   bool     desired_panel_{true};
   uint8_t  desired_water_mode_{0};
+  bool     desired_gas_prio_{false};
   // Settings last seen while the panel was on
   bool     have_on_state_{false};
   float    on_zone1_{20.0f};
   bool     on_gas_{false};
   uint8_t  on_elec_kw_{0};
   uint8_t  on_water_mode_{0};
+  bool     on_gas_prio_{false};
   bool     pending_{false};
   uint8_t  attempts_{0};
   static const uint8_t MAX_ATTEMPTS = 12;
@@ -108,7 +112,7 @@ class Alde3030Component : public Component, public uart::UARTDevice {
   float    outdoor_actual_{NAN};
   float    zone1_setpoint_{NAN};
   bool     gas_active_{false};
-  bool     gas_valve_open_{false};
+  bool     gas_prio_{false};          // byte 3 bit 7: 1 = prio gas (confirmed 27 Nov 2026)
   uint8_t  electric_kw_{0};
   bool     panel_on_{false};
   bool     panel_busy_{false};
